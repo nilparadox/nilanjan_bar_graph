@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Bar Graph Plotter</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(135deg, #0f172a, #1e293b);
+      color: #111827;
+    }
+
+    header {
+      color: white;
+      text-align: center;
+      padding: 28px 14px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 32px;
+    }
+
+    header p {
+      margin-top: 8px;
+      color: #cbd5e1;
+    }
+
+    .main {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 20px;
+    }
+
+    .panel, .chart-card {
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.25);
+    }
+
+    label {
+      display: block;
+      margin-top: 14px;
+      margin-bottom: 6px;
+      font-weight: 700;
+      color: #1f2937;
+    }
+
+    input, textarea, select, button {
+      width: 100%;
+      padding: 11px;
+      border-radius: 10px;
+      border: 1px solid #d1d5db;
+      font-size: 15px;
+    }
+
+    textarea {
+      min-height: 80px;
+      resize: vertical;
+    }
+
+    button {
+      margin-top: 12px;
+      border: none;
+      color: white;
+      background: #2563eb;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    .green {
+      background: #059669;
+    }
+
+    .green:hover {
+      background: #047857;
+    }
+
+    .red {
+      background: #dc2626;
+    }
+
+    .red:hover {
+      background: #b91c1c;
+    }
+
+    .hint {
+      color: #6b7280;
+      font-size: 13px;
+      margin-top: 5px;
+      line-height: 1.4;
+    }
+
+    .chart-card {
+      min-height: 560px;
+    }
+
+    #chartWrap {
+      height: 500px;
+      background: white;
+      border-radius: 14px;
+      padding: 12px;
+    }
+
+    canvas {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    footer {
+      color: #cbd5e1;
+      text-align: center;
+      padding: 24px;
+      font-size: 14px;
+    }
+
+    @media (max-width: 850px) {
+      .main {
+        grid-template-columns: 1fr;
+        padding: 12px;
+      }
+
+      header h1 {
+        font-size: 25px;
+      }
+
+      #chartWrap {
+        height: 430px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h1>Bar Graph Plotter</h1>
+  <p>Edit X and Y values freely. Plot, customize, and download your graph.</p>
+</header>
+
+<div class="main">
+
+  <div class="panel">
+    <label>Graph Title</label>
+    <input id="titleInput" value="Student Marks" />
+
+    <label>X Axis Name</label>
+    <input id="xAxisInput" value="Subjects" />
+
+    <label>Y Axis Name</label>
+    <input id="yAxisInput" value="Marks" />
+
+    <label>X Values</label>
+    <textarea id="labelsInput">Physics, Chemistry, Mathematics, Biology</textarea>
+    <div class="hint">Separate names using commas.</div>
+
+    <label>Y Values</label>
+    <textarea id="valuesInput">85, 72, 95, 68</textarea>
+    <div class="hint">Separate numbers using commas. X and Y count must match.</div>
+
+    <label>Bar Color</label>
+    <input id="colorInput" type="color" value="#2563eb" />
+
+    <label>Graph Direction</label>
+    <select id="directionInput">
+      <option value="vertical">Vertical Bar Graph</option>
+      <option value="horizontal">Horizontal Bar Graph</option>
+    </select>
+
+    <button onclick="plotGraph()">Plot Graph</button>
+    <button class="green" onclick="downloadGraph()">Download PNG</button>
+    <button class="red" onclick="resetGraph()">Reset</button>
+  </div>
+
+  <div class="chart-card">
+    <div id="chartWrap">
+      <canvas id="barChart"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  Free bar graph plotter
+</footer>
+
+<script>
+  const ctx = document.getElementById("barChart").getContext("2d");
+  let chart;
+
+  function getData() {
+    const title = document.getElementById("titleInput").value.trim();
+    const xAxis = document.getElementById("xAxisInput").value.trim();
+    const yAxis = document.getElementById("yAxisInput").value.trim();
+    const color = document.getElementById("colorInput").value;
+    const direction = document.getElementById("directionInput").value;
+
+    const labels = document.getElementById("labelsInput").value
+      .split(",")
+      .map(item => item.trim())
+      .filter(item => item !== "");
+
+    const values = document.getElementById("valuesInput").value
+      .split(",")
+      .map(item => Number(item.trim()));
+
+    if (labels.length === 0 || values.length === 0) {
+      alert("Please enter X and Y values.");
+      return null;
+    }
+
+    if (labels.length !== values.length) {
+      alert("X values and Y values must have the same number of items.");
+      return null;
+    }
+
+    if (values.some(value => Number.isNaN(value))) {
+      alert("All Y values must be numbers.");
+      return null;
+    }
+
+    return { title, xAxis, yAxis, labels, values, color, direction };
+  }
+
+  function plotGraph() {
+    const data = getData();
+    if (!data) return;
+
+    if (chart) {
+      chart.destroy();
+    }
+
+    chart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: data.labels,
+        datasets: [
+          {
+            label: data.yAxis,
+            data: data.values,
+            backgroundColor: data.color,
+            borderColor: data.color,
+            borderWidth: 1,
+            borderRadius: 8
+          }
+        ]
+      },
+      options: {
+        indexAxis: data.direction === "horizontal" ? "y" : "x",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          title: {
+            display: true,
+            text: data.title,
+            font: {
+              size: 24,
+              weight: "bold"
+            },
+            color: "#111827"
+          },
+          legend: {
+            display: true
+          }
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            title: {
+              display: true,
+              text: data.direction === "horizontal" ? data.yAxis : data.xAxis,
+              font: {
+                size: 15,
+                weight: "bold"
+              }
+            },
+            ticks: {
+              color: "#111827"
+            },
+            grid: {
+              color: "#e5e7eb"
+            }
+          },
+          y: {
+            beginAtZero: true,
+            title: {
+              display: true,
+              text: data.direction === "horizontal" ? data.xAxis : data.yAxis,
+              font: {
+                size: 15,
+                weight: "bold"
+              }
+            },
+            ticks: {
+              color: "#111827"
+            },
+            grid: {
+              color: "#e5e7eb"
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function downloadGraph() {
+    const link = document.createElement("a");
+    link.download = "bar-graph.png";
+    link.href = document.getElementById("barChart").toDataURL("image/png");
+    link.click();
+  }
+
+  function resetGraph() {
+    document.getElementById("titleInput").value = "Student Marks";
+    document.getElementById("xAxisInput").value = "Subjects";
+    document.getElementById("yAxisInput").value = "Marks";
+    document.getElementById("labelsInput").value = "Physics, Chemistry, Mathematics, Biology";
+    document.getElementById("valuesInput").value = "85, 72, 95, 68";
+    document.getElementById("colorInput").value = "#2563eb";
+    document.getElementById("directionInput").value = "vertical";
+    plotGraph();
+  }
+
+  plotGraph();
+</script>
+
+</body>
+</html>
